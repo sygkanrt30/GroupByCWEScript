@@ -3,7 +3,7 @@
 <#
 .NOTES
     Author: Vyacheslav Yanin
-    Version: 1.0.1
+    Version: 1.0.2
 #>
 
 param (
@@ -73,26 +73,33 @@ function Group-By-CWE {
     return $results
 }
 
-function Update-File {
+function Add-File {
     param (
         [PSCustomObject[]]$results
     )
 
+    $dir = Split-Path -Path $cveFileName -Parent
+    $base = [System.IO.Path]::GetFileNameWithoutExtension($cveFileName)
+    $ext = [System.IO.Path]::GetExtension($cveFileName)
+    if ([string]::IsNullOrEmpty($dir)) { $dir = "." }
+
+    $outFile = Join-Path -Path $dir -ChildPath "$base.groupByCWE$ext"
+
     $outputLines = @()
+    $n = 1
 
     $results | Group-Object CWE | Sort-Object Name | ForEach-Object {
         $outputLines += ""
         $outputLines += "$($_.Name)"
-        $i = 1
-        $_.Group | ForEach-Object {
-            $outputLines += "$i. $($_.Url)"
-            $i++
+        foreach ($item in $_.Group) {
+            $outputLines += "$n. $($item.Url)"
+            $n++
         }
     }
 
-    $outputLines | Set-Content -Path $cveFileName -Encoding UTF8
+    $outputLines | Set-Content -Path $outFile -Encoding UTF8
 
-    Write-Host "File $cveFileName overwritten with grouping results."
+    Write-Host "File $outFile created with grouping results."
 }
 
 function Start-Script {
@@ -105,7 +112,7 @@ function Start-Script {
 
     $resultOfGrouping = Group-By-CWE -cveItems $cveItems
 
-    Update-File -results $resultOfGrouping
+    Add-File -results $resultOfGrouping
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
